@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"/>
+<meta name="theme-color" content="#F5F0E8"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="default"/>
+<meta name="apple-mobile-web-app-title" content="Métricas"/>
+<title>Corretor Métricas</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:#F5F0E8;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Display','SF Pro Text','Helvetica Neue',Arial,sans-serif}
+input:focus{outline:2px solid #C9A84C;outline-offset:1px}
+button{font-family:-apple-system,BlinkMacSystemFont,'SF Pro Display','SF Pro Text','Helvetica Neue',Arial,sans-serif}
+::-webkit-scrollbar{display:none}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const {useState,useEffect}=React;
+
+const P={cream:"#F5F0E8",creamDark:"#EDE7D9",black:"#0A0A0A",blackSoft:"#1A1A1A",gold:"#C9A84C",goldLight:"#E8C97A",goldPale:"#F2E4B8",gray:"#888880",grayLight:"#CCCCBF",white:"#FAFAF7"};
+
+const phrases=["Disciplina é o caminho entre metas e resultados.","Cada contato é uma semente. Cada visita, uma colheita.","Prospecção consistente gera resultados extraordinários.","O sucesso é a soma de pequenas ações diárias.","Seu melhor canal espera por mais atenção hoje."];
+
+const channels=[{id:"tiktok",name:"TikTok",e:"🎵"},{id:"faixa",name:"Faixa de Rua",e:"🏷️"},{id:"ponto",name:"Ponto Avançado",e:"📍"},{id:"plantao",name:"Plantão",e:"🏠"},{id:"c2s",name:"C2S",e:"🤝"},{id:"captacao",name:"Captação",e:"🔍"},{id:"instagram",name:"Instagram",e:"📸"},{id:"indicacao",name:"Indicação",e:"⭐"},{id:"whatsapp",name:"WhatsApp",e:"💬"}];
+
+const stages=["Lead","Contato","Visita","Proposta","Fechamento"];
+
+const initM={ligacoes:0,conversas:0,visitasAgendadas:0,visitasRealizadas:0,propostas:0,vendas:0};
+const initL=Object.fromEntries(channels.map(c=>[c.id,0]));
+const initG={contatosDia:30,visitasSemana:10,metaMensal:1000000};
+const initP=[{id:1,name:"Carla Mendes",stage:"Visita",last:"Hoje",next:"Amanhã"},{id:2,name:"Roberto Lima",stage:"Proposta",last:"Ontem",next:"Sex"},{id:3,name:"Ana Beatriz",stage:"Contato",last:"3 dias",next:"Hoje"}];
+
+function usLS(key,init){
+  const[v,sv]=useState(()=>{try{const s=localStorage.getItem(key);return s?JSON.parse(s):init}catch{return init}});
+  useEffect(()=>{localStorage.setItem(key,JSON.stringify(v))},[key,v]);
+  return[v,sv];
+}
+
+function Circle({value,max,size=80,sw=5,color=P.gold,label}){
+  const pct=Math.min((value/max)*100,100);
+  const r=(size-sw*2)/2;
+  const circ=2*Math.PI*r;
+  const off=circ-(pct/100)*circ;
+  return(
+    <div style={{display:"flex",flexDirection:"column",alignItems:"center",gap:4}}>
+      <svg width={size} height={size} style={{transform:"rotate(-90deg)"}}>
+        <circle cx={size/2} cy={size/2} r={r} fill="none" stroke={P.creamDark} strokeWidth={sw}/>
+        <circle cx={size/2} cy={size/2} r={r} fill="none" stroke={color} strokeWidth={sw} strokeDasharray={circ} strokeDashoffset={off} strokeLinecap="round" style={{transition:"stroke-dashoffset 0.8s ease"}}/>
+        <text x={size/2} y={size/2} textAnchor="middle" dominantBaseline="middle" style={{transform:`rotate(90deg)`,transformOrigin:`${size/2}px ${size/2}px`,fill:P.black,fontSize:13,fontWeight:600,fontFamily:"inherit"}}>{Math.round(pct)}%</text>
+      </svg>
+      {label&&<span style={{fontSize:10,color:P.gray,textAlign:"center",maxWidth:size}}>{label}</span>}
+    </div>
+  );
+}
+
+function Bar({value,max,h=6}){
+  const pct=Math.min((value/max)*100,100);
+  return(
+    <div style={{background:P.creamDark,borderRadius:99,overflow:"hidden",height:h}}>
+      <div style={{width:`${pct}%`,background:`linear-gradient(90deg,${P.gold},${P.goldLight})`,height:"100%",borderRadius:99,transition:"width 0.8s ease"}}/>
+    </div>
+  );
+}
+
+function MBtn({label,value,onAdd,onRem}){
+  const[fl,sfl]=useState(null);
+  const add=()=>{onAdd();sfl("a");setTimeout(()=>sfl(null),400)};
+  const rem=()=>{onRem();sfl("r");setTimeout(()=>sfl(null),400)};
+  return(
+    <div style={{background:fl==="a"?P.goldPale:fl==="r"?"#FFE8E8":P.white,border:`1px solid ${P.creamDark}`,borderRadius:16,padding:"14px 16px",display:"flex",alignItems:"center",justifyContent:"space-between",transition:"background 0.3s ease"}}>
+      <div>
+        <div style={{fontSize:11,color:P.gray,marginBottom:2,letterSpacing:"0.05em",textTransform:"uppercase"}}>{label}</div>
+        <div style={{fontSize:26,fontWeight:700,color:P.black,lineHeight:1}}>{value}</div>
+      </div>
+      <div style={{display:"flex",gap:8}}>
+        <button onClick={rem} style={{width:36,height:36,borderRadius:10,border:`1px solid ${P.grayLight}`,background:"transparent",fontSize:18,color:P.gray,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center"}}>−</button>
+        <button onClick={add} style={{width:36,height:36,borderRadius:10,border:"none",background:P.gold,fontSize:18,color:P.white,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",fontWeight:700}}>+</button>
+      </div>
+    </div>
+  );
+}
+
+function Tag({children,active,onClick}){
+  return <button onClick={onClick} style={{padding:"6px 14px",borderRadius:99,border:`1px solid ${active?P.gold:P.grayLight}`,background:active?P.goldPale:"transparent",color:active?P.black:P.gray,fontSize:12,fontWeight:active?600:400,cursor:"pointer",whiteSpace:"nowrap",transition:"all 0.2s"}}>{children}</button>;
+}
+
+const card={background:P.white,borderRadius:20,padding:20,marginBottom:14,border:`1px solid ${P.creamDark}`};
+const cardD={background:P.blackSoft,borderRadius:20,padding:20,marginBottom:14};
+const lbl={fontSize:10,letterSpacing:"0.12em",textTransform:"uppercase",color:P.gray,marginBottom:4};
+const secT={fontSize:18,fontWeight:600,color:P.black,marginBottom:14};
+const hdr={padding:"52px 24px 20px",background:P.cream};
+const cnt={padding:"0 20px 100px"};
+
+export default function App(){
+  const[tab,setTab]=useState("dashboard");
+  const[M,setM]=usLS("metrics",initM);
+  const[L,setL]=usLS("leads",initL);
+  const[G]=usLS("goals",initG);
+  const[pip,setPip]=usLS("pipeline",initP);
+  const[val,setVal]=usLS("valorVendido",0);
+  const[pi]=useState(()=>Math.floor(Math.random()*phrases.length));
+  const[newLead,setNL]=useState({name:"",stage:"Lead",last:"Hoje",next:""});
+  const[showAdd,setSA]=useState(false);
+
+  const now=new Date();
+  const dateStr=now.toLocaleDateString("pt-BR",{weekday:"long",day:"numeric",month:"long"});
+  const totL=Object.values(L).reduce((a,b)=>a+b,0);
+  const conv=totL>0?((M.vendas/totL)*100).toFixed(1):0;
+  const comissao=val*0.06;
+  const sorted=channels.map(c=>({...c,count:L[c.id]})).sort((a,b)=>b.count-a.count);
+
+  const addM=k=>setM(m=>({...m,[k]:m[k]+1}));
+  const remM=k=>setM(m=>({...m,[k]:Math.max(0,m[k]-1)}));
+  const addL=ch=>setL(l=>({...l,[ch]:l[ch]+1}));
+  const remL=ch=>setL(l=>({...l,[ch]:Math.max(0,l[ch]-1)}));
+
+  const tabs=[{id:"dashboard",label:"Início",icon:"◉"},{id:"metricas",label:"Métricas",icon:"◈"},{id:"metas",label:"Metas",icon:"◎"},{id:"canais",label:"Canais",icon:"◇"},{id:"pipeline",label:"Pipeline",icon:"⬡"},{id:"financeiro",label:"Financeiro",icon:"◆"}];
+
+  const navBar={position:"fixed",bottom:0,left:"50%",transform:"translateX(-50%)",width:"100%",maxWidth:430,background:"rgba(245,240,232,0.95)",backdropFilter:"blur(20px)",borderTop:`1px solid ${P.creamDark}`,display:"flex",justifyContent:"space-around",padding:"10px 0 24px",zIndex:100};
+  const navBtn=a=>({display:"flex",flexDirection:"column",alignItems:"center",gap:2,background:"none",border:"none",cursor:"pointer",color:a?P.gold:P.grayLight,fontSize:9,fontFamily:"inherit",letterSpacing:"0.05em",transition:"color 0.2s",minWidth:48});
+
+  const Dashboard=()=>(
+    <div>
+      <div style={hdr}>
+        <div style={{fontSize:11,color:P.gray,letterSpacing:"0.1em",textTransform:"uppercase"}}>{dateStr}</div>
+        <div style={{fontSize:32,fontWeight:700,color:P.black,marginTop:4}}>Olá, <span style={{color:P.gold}}>Bem-vinda</span></div>
+        <div style={{fontSize:13,color:P.gray,marginTop:8,fontStyle:"italic",lineHeight:1.5,maxWidth:280}}>"{phrases[pi]}"</div>
+      </div>
+      <div style={cnt}>
+        <div style={{...cardD,display:"grid",gridTemplateColumns:"1fr 1fr",gap:20}}>
+          <div><div style={{...lbl,color:P.grayLight}}>Leads</div><div style={{fontSize:36,fontWeight:700,color:P.white}}>{totL}</div><div style={{fontSize:11,color:P.gold,marginTop:4}}>↑ Canal ativo</div></div>
+          <div><div style={{...lbl,color:P.grayLight}}>Conversão</div><div style={{fontSize:36,fontWeight:700,color:P.gold}}>{conv}%</div><div style={{fontSize:11,color:P.grayLight,marginTop:4}}>{M.vendas} vendas</div></div>
+          <div><div style={{...lbl,color:P.grayLight}}>Ligações</div><div style={{fontSize:28,fontWeight:600,color:P.white}}>{M.ligacoes}</div></div>
+          <div><div style={{...lbl,color:P.grayLight}}>Visitas</div><div style={{fontSize:28,fontWeight:600,color:P.white}}>{M.visitasRealizadas}</div></div>
+        </div>
+        <div style={card}>
+          <div style={secT}>Progresso das Metas</div>
+          <div style={{display:"flex",justifyContent:"space-around",marginBottom:16}}>
+            <Circle value={M.conversas} max={G.contatosDia} label="Contatos/dia"/>
+            <Circle value={M.visitasRealizadas} max={Math.ceil(G.visitasSemana/7)} label="Visitas/dia" color="#7B9E87"/>
+            <Circle value={val} max={G.metaMensal/30} label="Vendas/dia" color="#9B8B6E"/>
+          </div>
+          <div style={{fontSize:12,color:P.gray,textAlign:"center",fontStyle:"italic"}}>{M.conversas>=G.contatosDia?"🏆 Meta diária atingida!":`Faltam ${G.contatosDia-M.conversas} contatos para a meta`}</div>
+        </div>
+        <div style={card}>
+          <div style={secT}>Top Canais</div>
+          {sorted.slice(0,3).map((c,i)=>(
+            <div key={c.id} style={{display:"flex",alignItems:"center",gap:12,marginBottom:12}}>
+              <div style={{fontSize:11,color:P.gold,fontWeight:700,width:16}}>{i+1}°</div>
+              <div style={{fontSize:16}}>{c.e}</div>
+              <div style={{flex:1}}>
+                <div style={{display:"flex",justifyContent:"space-between",marginBottom:4}}><span style={{fontSize:13,fontWeight:500}}>{c.name}</span><span style={{fontSize:12,color:P.gray}}>{c.count} leads</span></div>
+                <Bar value={c.count} max={Math.max(...sorted.map(x=>x.count),1)}/>
+              </div>
+            </div>
+          ))}
+        </div>
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
+          {[{l:"Propostas",v:M.propostas},{l:"Conversas",v:M.conversas},{l:"Agendadas",v:M.visitasAgendadas},{l:"Realizadas",v:M.visitasRealizadas}].map(x=>(
+            <div key={x.l} style={{...card,margin:0,textAlign:"center"}}><div style={lbl}>{x.l}</div><div style={{fontSize:30,fontWeight:700,color:P.black}}>{x.v}</div></div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+
+  const Metricas=()=>(
+    <div>
+      <div style={hdr}><div style={secT}>Métricas</div></div>
+      <div style={cnt}>
+        <div style={{display:"flex",flexDirection:"column",gap:10}}>
+          {[{k:"ligacoes",l:"Ligações"},{k:"conversas",l:"Conversas Iniciadas"},{k:"visitasAgendadas",l:"Visitas Agendadas"},{k:"visitasRealizadas",l:"Visitas Realizadas"},{k:"propostas",l:"Propostas"},{k:"vendas",l:"Vendas"}].map(m=>(
+            <MBtn key={m.k} label={m.l} value={M[m.k]} onAdd={()=>addM(m.k)} onRem={()=>remM(m.k)}/>
+          ))}
+        </div>
+        <div style={{...card,marginTop:14}}>
+          <div style={secT}>Valor Vendido</div>
+          <div style={{fontSize:32,fontWeight:700,color:P.gold,marginBottom:12}}>{val.toLocaleString("pt-BR",{style:"currency",currency:"BRL",maximumFractionDigits:0})}</div>
+          <div style={{display:"flex",gap:10}}>
+            <button onClick={()=>setVal(v=>Math.max(0,v-50000))} style={{flex:1,padding:"12px",borderRadius:12,border:`1px solid ${P.grayLight}`,background:"transparent",fontSize:13,color:P.gray,cursor:"pointer"}}>− R$ 50k</button>
+            <button onClick={()=>setVal(v=>v+50000)} style={{flex:1,padding:"12px",borderRadius:12,border:"none",background:P.gold,fontSize:13,color:P.white,fontWeight:600,cursor:"pointer"}}>+ R$ 50k</button>
+          </div>
+          <div style={{display:"flex",gap:8,marginTop:8}}>
+            {[100000,200000,500000].map(v=>(
+              <button key={v} onClick={()=>setVal(p=>p+v)} style={{flex:1,padding:"8px 4px",borderRadius:10,border:`1px solid ${P.creamDark}`,background:P.creamDark,fontSize:11,color:P.gray,cursor:"pointer"}}>+{v/1000}k</button>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+
+  const Metas=()=>(
+    <div>
+      <div style={hdr}><div style={secT}>Metas & Performance</div></div>
+      <div style={cnt}>
+        <div style={card}>
+          <div style={lbl}>Meta Mensal de Vendas</div>
+          <div style={{fontSize:28,fontWeight:700,color:P.gold,marginBottom:12}}>{G.metaMensal.toLocaleString("pt-BR",{style:"currency",currency:"BRL",maximumFractionDigits:0})}</div>
+          <Bar value={val} max={G.metaMensal} h={10}/>
+          <div style={{fontSize:12,color:P.gray,marginTop:8}}>{((val/G.metaMensal)*100).toFixed(1)}% concluído · Faltam {Math.max(0,G.metaMensal-val).toLocaleString("pt-BR",{style:"currency",currency:"BRL",maximumFractionDigits:0})}</div>
+        </div>
+        <div style={{display:"flex",justifyContent:"space-around",...card}}>
+          <Circle value={M.conversas} max={G.contatosDia} label="Contatos/dia" size={90} sw={6}/>
+          <Circle value={M.visitasRealizadas} max={G.visitasSemana} label="Visitas/sem" size={90} sw={6} color="#9B8B6E"/>
+          <Circle value={val} max={G.metaMensal} label="Meta mensal" size={90} sw={6} color="#7B9E87"/>
+        </div>
+        <div style={card}>
+          <div style={secT}>Metas Diárias</div>
+          {[{l:"Contatos",c:M.conversas,g:G.contatosDia},{l:"Ligações",c:M.ligacoes,g:15},{l:"Conversas",c:M.conversas,g:20}].map(m=>(
+            <div key={m.l} style={{marginBottom:16}}>
+              <div style={{display:"flex",justifyContent:"space-between",marginBottom:6}}><span style={{fontSize:13,fontWeight:500}}>{m.l}</span><span style={{fontSize:12,color:P.gray}}>{m.c} / {m.g}</span></div>
+              <Bar value={m.c} max={m.g}/>
+            </div>
+          ))}
+        </div>
+        <div style={card}>
+          <div style={secT}>Metas Semanais</div>
+          {[{l:"Visitas Realizadas",c:M.visitasRealizadas,g:G.visitasSemana},{l:"Propostas",c:M.propostas,g:5}].map(m=>(
+            <div key={m.l} style={{marginBottom:16}}>
+              <div style={{display:"flex",justifyContent:"space-between",marginBottom:6}}><span style={{fontSize:13,fontWeight:500}}>{m.l}</span><span style={{fontSize:12,color:P.gray}}>{m.c} / {m.g}</span></div>
+              <Bar value={m.c} max={m.g}/>
+            </div>
+          ))}
+        </div>
+        <div style={{...card,background:P.goldPale,borderColor:P.goldLight}}>
+          <div style={{fontSize:13,color:P.black,fontStyle:"italic",textAlign:"center",lineHeight:1.6}}>
+            {val>=G.metaMensal?"🏆 Parabéns! Meta mensal atingida!":M.conversas>=G.contatosDia?"✨ Meta diária atingida. Excelente!":`Você concluiu ${((M.conversas/G.contatosDia)*100).toFixed(0)}% da meta diária de contatos.`}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+
+  const Canais=()=>(
+    <div>
+      <div style={hdr}><div style={secT}>Canais de Prospecção</div></div>
+      <div style={cnt}>
+        <div style={cardD}>
+          <div style={{...lbl,color:P.grayLight,marginBottom:12}}>Top Fontes</div>
+          {sorted.slice(0,3).map((c,i)=>(
+            <div key={c.id} style={{display:"flex",alignItems:"center",gap:12,marginBottom:12}}>
+              <div style={{width:28,height:28,borderRadius:8,background:i===0?P.gold:i===1?"#9B8B6E":"#6B6B60",display:"flex",alignItems:"center",justifyContent:"center",fontSize:11,fontWeight:700,color:P.white}}>{i+1}°</div>
+              <div style={{fontSize:18}}>{c.e}</div>
+              <div style={{flex:1}}><div style={{fontSize:13,color:P.white,fontWeight:500}}>{c.name}</div><div style={{fontSize:11,color:P.grayLight}}>{c.count} leads</div></div>
+              <div style={{fontSize:13,color:P.gold,fontWeight:600}}>{totL>0?((c.count/totL)*100).toFixed(0):0}%</div>
+            </div>
+          ))}
+        </div>
+        <div style={{display:"flex",flexDirection:"column",gap:10}}>
+          {channels.map(c=>(
+            <div key={c.id} style={{...card,margin:0}}>
+              <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:10}}>
+                <div style={{fontSize:20}}>{c.e}</div>
+                <div style={{flex:1}}><div style={{fontSize:14,fontWeight:500}}>{c.name}</div><div style={{fontSize:11,color:P.gray}}>{totL>0?((L[c.id]/totL)*100).toFixed(1):0}% do total</div></div>
+                <div style={{fontSize:24,fontWeight:700}}>{L[c.id]}</div>
+              </div>
+              <Bar value={L[c.id]} max={Math.max(...Object.values(L),1)} h={4}/>
+              <div style={{display:"flex",gap:8,marginTop:10}}>
+                <button onClick={()=>remL(c.id)} style={{flex:1,padding:"8px",borderRadius:10,border:`1px solid ${P.grayLight}`,background:"transparent",fontSize:16,color:P.gray,cursor:"pointer"}}>−</button>
+                <button onClick={()=>addL(c.id)} style={{flex:2,padding:"8px",borderRadius:10,border:"none",background:P.gold,fontSize:13,color:P.white,fontWeight:600,cursor:"pointer"}}>+ Lead</button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+
+  const Pipeline=()=>(
+    <div>
+      <div style={hdr}>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+          <div style={secT}>Pipeline</div>
+          <button onClick={()=>setSA(!showAdd)} style={{padding:"8px 16px",borderRadius:99,border:"none",background:P.gold,color:P.white,fontSize:12,fontWeight:600,cursor:"pointer"}}>+ Novo</button>
+        </div>
+      </div>
+      <div style={cnt}>
+        {showAdd&&(
+          <div style={{...card,marginBottom:16}}>
+            <div style={{fontSize:14,fontWeight:600,marginBottom:12}}>Novo Lead</div>
+            <input placeholder="Nome do cliente" value={newLead.name} onChange={e=>setNL({...newLead,name:e.target.value})} style={{width:"100%",padding:"10px 14px",borderRadius:12,border:`1px solid ${P.creamDark}`,background:P.cream,fontSize:14,fontFamily:"inherit",marginBottom:10,boxSizing:"border-box"}}/>
+            <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:12}}>{stages.map(s=><Tag key={s} active={newLead.stage===s} onClick={()=>setNL({...newLead,stage:s})}>{s}</Tag>)}</div>
+            <input placeholder="Próximo follow-up" value={newLead.next} onChange={e=>setNL({...newLead,next:e.target.value})} style={{width:"100%",padding:"10px 14px",borderRadius:12,border:`1px solid ${P.creamDark}`,background:P.cream,fontSize:14,fontFamily:"inherit",marginBottom:10,boxSizing:"border-box"}}/>
+            <button onClick={()=>{if(!newLead.name)return;setPip(p=>[...p,{...newLead,id:Date.now()}]);setNL({name:"",stage:"Lead",last:"Hoje",next:""});setSA(false)}} style={{width:"100%",padding:12,borderRadius:12,border:"none",background:P.black,color:P.white,fontSize:14,fontWeight:600,cursor:"pointer"}}>Adicionar</button>
+          </div>
+        )}
+        {stages.map(stage=>{
+          const items=pip.filter(p=>p.stage===stage);
+          if(!items.length)return null;
+          return(
+            <div key={stage} style={{marginBottom:20}}>
+              <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:10}}>
+                <div style={{width:8,height:8,borderRadius:"50%",background:P.gold}}/>
+                <span style={{fontSize:12,fontWeight:600,letterSpacing:"0.08em",textTransform:"uppercase",color:P.gray}}>{stage}</span>
+                <span style={{fontSize:11,color:P.grayLight}}>({items.length})</span>
+              </div>
+              {items.map(lead=>(
+                <div key={lead.id} style={{...card,margin:"0 0 10px"}}>
+                  <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start"}}>
+                    <div>
+                      <div style={{fontSize:15,fontWeight:600}}>{lead.name}</div>
+                      <div style={{fontSize:11,color:P.gray,marginTop:4}}>Último contato: {lead.last}</div>
+                      {lead.next&&<div style={{fontSize:11,color:P.gold,marginTop:2}}>↻ Follow-up: {lead.next}</div>}
+                    </div>
+                    <button onClick={()=>setPip(p=>p.filter(x=>x.id!==lead.id))} style={{background:"none",border:"none",cursor:"pointer",color:P.grayLight,fontSize:20}}>×</button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          );
+        })}
+        {pip.length===0&&<div style={{textAlign:"center",color:P.gray,padding:"40px 0",fontSize:14}}>Nenhum lead no pipeline.</div>}
+      </div>
+    </div>
+  );
+
+  const Financeiro=()=>(
+    <div>
+      <div style={hdr}><div style={secT}>Financeiro</div></div>
+      <div style={cnt}>
+        <div style={{...cardD,textAlign:"center"}}>
+          <div style={{...lbl,color:P.grayLight}}>Valor Vendido no Mês</div>
+          <div style={{fontSize:38,fontWeight:700,color:P.gold,margin:"8px 0"}}>{val.toLocaleString("pt-BR",{style:"currency",currency:"BRL",maximumFractionDigits:0})}</div>
+          <div style={{fontSize:13,color:P.grayLight}}>{((val/G.metaMensal)*100).toFixed(1)}% da meta mensal</div>
+          <Bar value={val} max={G.metaMensal} h={6}/>
+        </div>
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
+          <div style={{...card,margin:0}}><div style={lbl}>Comissão Prevista</div><div style={{fontSize:22,fontWeight:700,color:"#7B9E87"}}>{comissao.toLocaleString("pt-BR",{style:"currency",currency:"BRL",maximumFractionDigits:0})}</div><div style={{fontSize:10,color:P.gray,marginTop:4}}>6% sobre vendas</div></div>
+          <div style={{...card,margin:0}}><div style={lbl}>Meta Mensal</div><div style={{fontSize:22,fontWeight:700,color:P.black}}>{G.metaMensal.toLocaleString("pt-BR",{style:"currency",currency:"BRL",maximumFractionDigits:0})}</div></div>
+        </div>
+        <div style={{...card,marginTop:14}}>
+          <div style={secT}>Faltam para a Meta</div>
+          <div style={{fontSize:32,fontWeight:700,color:P.black}}>{Math.max(0,G.metaMensal-val).toLocaleString("pt-BR",{style:"currency",currency:"BRL",maximumFractionDigits:0})}</div>
+          <div style={{fontSize:13,color:P.gray,marginTop:4}}>{M.vendas>0?`Ticket médio: ${(val/M.vendas).toLocaleString("pt-BR",{style:"currency",currency:"BRL",maximumFractionDigits:0})}`:"Adicione suas vendas nas métricas"}</div>
+        </div>
+        <div style={card}>
+          <div style={secT}>Atualizar Valor</div>
+          <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+            {[50000,100000,200000,500000,1000000].map(v=>(
+              <button key={v} onClick={()=>setVal(p=>p+v)} style={{padding:"8px 12px",borderRadius:10,border:`1px solid ${P.creamDark}`,background:P.cream,fontSize:12,color:P.gray,cursor:"pointer"}}>+{v>=1000000?"1M":`${v/1000}k`}</button>
+            ))}
+            <button onClick={()=>setVal(0)} style={{padding:"8px 12px",borderRadius:10,border:"1px solid #FFD0D0",background:"#FFF5F5",fontSize:12,color:"#CC6666",cursor:"pointer"}}>Zerar</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+
+  const views={dashboard:Dashboard,metricas:Metricas,metas:Metas,canais:Canais,pipeline:Pipeline,financeiro:Financeiro};
+  const View=views[tab]||Dashboard;
+
+  return(
+    <div style={{minHeight:"100dvh",background:P.cream,fontFamily:"-apple-system,BlinkMacSystemFont,'SF Pro Display','SF Pro Text','Helvetica Neue',Arial,sans-serif",color:P.black,maxWidth:430,margin:"0 auto",position:"relative"}}>
+      <View/>
+      <nav style={navBar}>
+        {tabs.map(t=>(
+          <button key={t.id} style={navBtn(tab===t.id)} onClick={()=>setTab(t.id)}>
+            <span style={{fontSize:tab===t.id?18:14,transition:"font-size 0.2s"}}>{t.icon}</span>
+            <span>{t.label}</span>
+          </button>
+        ))}
+      </nav>
+    </div>
+  );
+}
+
+const root=ReactDOM.createRoot(document.getElementById("root"));
+root.render(<App/>);
+</script>
+</body>
+</html>
